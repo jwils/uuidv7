@@ -117,25 +117,29 @@ pub fn generate_monotonic() -> Uuid {
 /// ordered by incrementing a counter. Useful for testing monotonic behavior with
 /// controlled clock sources.
 pub fn generate_monotonic_with_clock<C: Clock>(clock: C) -> Uuid {
-    let mut state = MONOTONIC_STATE.lock().unwrap();
-    let mut timestamp = clock();
-    let counter_value: u16;
+    let (timestamp, counter_value) = {
+        let mut state = MONOTONIC_STATE.lock().unwrap();
+        let mut timestamp = clock();
+        let counter_value: u16;
 
-    if timestamp == state.timestamp {
-        state.counter = (state.counter + 1) & COUNTER_MAX;
+        if timestamp == state.timestamp {
+            state.counter = (state.counter + 1) & COUNTER_MAX;
 
-        if state.counter == 0 {
-            while timestamp == state.timestamp {
-                timestamp = clock();
+            if state.counter == 0 {
+                while timestamp == state.timestamp {
+                    timestamp = clock();
+                }
+                state.counter = secure_random_counter();
             }
+            counter_value = state.counter;
+        } else {
             state.counter = secure_random_counter();
+            counter_value = state.counter;
+            state.timestamp = timestamp;
         }
-        counter_value = state.counter;
-    } else {
-        state.counter = secure_random_counter();
-        counter_value = state.counter;
-        state.timestamp = timestamp;
-    }
+
+        (timestamp, counter_value)
+    };
 
     let rand_b = rand::rng().random::<u64>();
     build(timestamp, counter_value, rand_b)

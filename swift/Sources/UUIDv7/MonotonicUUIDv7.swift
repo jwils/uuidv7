@@ -53,21 +53,20 @@ public final class MonotonicUUIDv7: @unchecked Sendable {
     /// - Returns: A new UUID v7 instance
     public func generate(clock: UUIDv7.Clock) -> UUID {
         lock.lock()
-        defer { lock.unlock() }
-        
+
         var timestamp = clock()
         let counterValue: UInt16
-        
+
         if timestamp == lastTimestamp {
             // Same millisecond - increment counter
             counter = (counter + 1) & Self.counterMax
-            
+
             if counter == 0 {
                 // Counter overflow - wait for next millisecond to maintain uniqueness
                 repeat {
                     timestamp = clock()
                 } while timestamp == lastTimestamp
-                
+
                 // New millisecond - start with random counter value
                 counter = UInt16.random(in: 0...Self.counterMax)
             }
@@ -78,9 +77,11 @@ public final class MonotonicUUIDv7: @unchecked Sendable {
             counterValue = counter
             lastTimestamp = timestamp
         }
-        
+
+        lock.unlock()
+
         let randB = UInt64.random(in: 0...UInt64.max)
-        
+
         return UUIDv7.build(timestamp: timestamp, randA: counterValue, randB: randB)
     }
     

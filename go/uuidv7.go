@@ -97,7 +97,6 @@ func GenerateMonotonic() UUID {
 // controlled clock sources.
 func GenerateMonotonicWithClock(clock Clock) UUID {
 	monotonicMu.Lock()
-	defer monotonicMu.Unlock()
 
 	timestamp := clock()
 	var counterValue int
@@ -121,6 +120,8 @@ func GenerateMonotonicWithClock(clock Clock) UUID {
 		counterValue = monotonicCounter
 		monotonicTimestamp = timestamp
 	}
+
+	monotonicMu.Unlock()
 
 	randB := mrand.Uint64()
 	return build(timestamp, counterValue, randB)

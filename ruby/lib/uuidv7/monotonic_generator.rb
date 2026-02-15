@@ -12,32 +12,34 @@ module UUIDv7
 
     class << self
       def generate(&clock)
-        @mutex.synchronize do
-          timestamp = clock ? clock.call : (Time.now.to_f * 1000).to_i
-          counter_value = nil
+        timestamp, counter_value = @mutex.synchronize do
+          ts = clock ? clock.call : (Time.now.to_f * 1000).to_i
+          cv = nil
 
-          if timestamp == @last_timestamp
+          if ts == @last_timestamp
             @counter = (@counter + 1) & COUNTER_MAX
 
             if @counter.zero?
               loop do
-                timestamp = clock ? clock.call : (Time.now.to_f * 1000).to_i
-                break if timestamp != @last_timestamp
+                ts = clock ? clock.call : (Time.now.to_f * 1000).to_i
+                break if ts != @last_timestamp
 
                 sleep(0.0001) unless clock
               end
               @counter = SecureRandom.random_number(COUNTER_MAX + 1)
             end
-            counter_value = @counter
+            cv = @counter
           else
             @counter = SecureRandom.random_number(COUNTER_MAX + 1)
-            counter_value = @counter
-            @last_timestamp = timestamp
+            cv = @counter
+            @last_timestamp = ts
           end
 
-          rand_b = SecureRandom.random_number(2**62)
-          Generator.build(timestamp, counter_value, rand_b)
+          [ts, cv]
         end
+
+        rand_b = SecureRandom.random_number(2**62)
+        Generator.build(timestamp, counter_value, rand_b)
       end
 
       def generate_compact(&clock)

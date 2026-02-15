@@ -45,7 +45,7 @@ public final class MonotonicUUIDv7 {
      *
      * @return a new UUID v7 instance
      */
-    public static synchronized UUID generate() {
+    public static UUID generate() {
         return generate(System::currentTimeMillis);
     }
 
@@ -62,29 +62,33 @@ public final class MonotonicUUIDv7 {
      * @param clock a supplier that returns the current time in milliseconds since Unix epoch
      * @return a new UUID v7 instance
      */
-    public static synchronized UUID generate(LongSupplier clock) {
-        long timestamp = clock.getAsLong();
+    public static UUID generate(LongSupplier clock) {
+        long timestamp;
         int counterValue;
 
-        if (timestamp == lastTimestamp) {
-            // Same millisecond - increment counter
-            counter = (counter + 1) & COUNTER_MAX;
+        synchronized (MonotonicUUIDv7.class) {
+            timestamp = clock.getAsLong();
 
-            if (counter == 0) {
-                // Counter overflow - wait for next millisecond to maintain uniqueness
-                do {
-                    timestamp = clock.getAsLong();
-                } while (timestamp == lastTimestamp);
+            if (timestamp == lastTimestamp) {
+                // Same millisecond - increment counter
+                counter = (counter + 1) & COUNTER_MAX;
 
-                // New millisecond - start with random counter value
+                if (counter == 0) {
+                    // Counter overflow - wait for next millisecond to maintain uniqueness
+                    do {
+                        timestamp = clock.getAsLong();
+                    } while (timestamp == lastTimestamp);
+
+                    // New millisecond - start with random counter value
+                    counter = SECURE_RANDOM.nextInt(COUNTER_MAX + 1);
+                }
+                counterValue = counter;
+            } else {
+                // New millisecond - start with random counter value for unpredictability
                 counter = SECURE_RANDOM.nextInt(COUNTER_MAX + 1);
+                counterValue = counter;
+                lastTimestamp = timestamp;
             }
-            counterValue = counter;
-        } else {
-            // New millisecond - start with random counter value for unpredictability
-            counter = SECURE_RANDOM.nextInt(COUNTER_MAX + 1);
-            counterValue = counter;
-            lastTimestamp = timestamp;
         }
 
         long randB = ThreadLocalRandom.current().nextLong();
